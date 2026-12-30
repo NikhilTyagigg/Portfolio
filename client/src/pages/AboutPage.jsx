@@ -48,7 +48,7 @@ function AboutPage() {
           </h2>
 
           <p className="mt-5 text-lg leading-8 text-slate-300">
-            Hi, I'm Nikhil Tyagi, a Software Engineer with a strong foundation
+            Hi, I&apos;m Nikhil Tyagi, a Software Engineer with a strong foundation
             in Java, Spring Boot, SQL, and modern cloud technologies. I enjoy
             designing scalable backend systems, building reliable APIs, and
             solving complex engineering challenges that create real business

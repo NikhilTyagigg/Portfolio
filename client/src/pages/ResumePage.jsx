@@ -44,7 +44,15 @@ function ResumePage() {
       </div>
 
       <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-6">
-        {resume ? (
+        {loading && !resume ? (
+          <div className="space-y-5" aria-label="Loading resume">
+            <div className="flex gap-3">
+              <div className="skeleton h-10 w-32" />
+              <div className="skeleton h-10 w-36" />
+            </div>
+            <div className="skeleton h-[700px] w-full rounded-2xl" />
+          </div>
+        ) : resume ? (
           <>
             <div className="mb-6 flex flex-wrap gap-3">
               <a href={resumeUrl} target="_blank" rel="noreferrer" className="rounded-full bg-blue-500 px-4 py-2 font-medium text-white">

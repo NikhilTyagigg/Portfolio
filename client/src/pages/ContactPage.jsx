@@ -45,11 +45,23 @@ function ContactPage() {
 
         <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
           <div className="grid gap-5 md:grid-cols-2">
-            <input name="name" value={formData.name} onChange={handleChange} required className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-500" type="text" placeholder="Name" />
-            <input name="email" value={formData.email} onChange={handleChange} required className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-500" type="email" placeholder="Email" />
+            <div className={`floating-field ${formData.name ? 'has-value' : ''}`}>
+              <input id="contact-name" name="name" value={formData.name} onChange={handleChange} required className="contact-field rounded-xl" type="text" placeholder=" " />
+              <label htmlFor="contact-name">Name</label>
+            </div>
+            <div className={`floating-field ${formData.email ? 'has-value' : ''}`}>
+              <input id="contact-email" name="email" value={formData.email} onChange={handleChange} required className="contact-field rounded-xl" type="email" placeholder=" " />
+              <label htmlFor="contact-email">Email</label>
+            </div>
           </div>
-          <input name="subject" value={formData.subject} onChange={handleChange} required className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-500" type="text" placeholder="Subject" />
-          <textarea name="message" value={formData.message} onChange={handleChange} required className="min-h-[160px] w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-slate-100 outline-none placeholder:text-slate-500 focus:border-blue-500" placeholder="Message" />
+          <div className={`floating-field ${formData.subject ? 'has-value' : ''}`}>
+            <input id="contact-subject" name="subject" value={formData.subject} onChange={handleChange} required className="contact-field rounded-xl" type="text" placeholder=" " />
+            <label htmlFor="contact-subject">Subject</label>
+          </div>
+          <div className={`floating-field ${formData.message ? 'has-value' : ''}`}>
+            <textarea id="contact-message" name="message" value={formData.message} onChange={handleChange} required className="contact-field min-h-[160px] rounded-xl" placeholder=" " />
+            <label htmlFor="contact-message">Message</label>
+          </div>
           <button disabled={isSending} className="rounded-full bg-gradient-to-r from-blue-500 to-violet-600 px-6 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{isSending ? 'Sending...' : 'Send Message'}</button>
           {status.text && <p className={status.type === 'success' ? 'text-sm text-emerald-400' : 'text-sm text-red-400'}>{status.text}</p>}
         </form>

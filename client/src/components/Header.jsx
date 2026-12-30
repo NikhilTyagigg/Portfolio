@@ -19,25 +19,23 @@ function Header() {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/80 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 font-bold text-white shadow-glow">
-            NT
-          </div>
+    <header className="site-header">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-4 py-3.5 sm:px-6 lg:px-8">
+        <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="Nikhil Tyagi home">
+          <div className="brand-mark">NT</div>
           <div>
-            <div className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-400">Nikhil</div>
-            <div className="text-xs text-slate-400">Tyagi</div>
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-900">Nikhil Tyagi</div>
+            <div className="text-[0.65rem] font-medium tracking-wide text-slate-500">Software Engineer</div>
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
+        <nav className="hidden items-center gap-2 lg:flex" aria-label="Primary navigation">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `text-sm font-medium transition ${isActive ? 'text-blue-400' : 'text-slate-300 hover:text-white'}`
+                `nav-link text-xs font-medium transition ${isActive ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900'}`
               }
             >
               {item.label}
@@ -45,19 +43,19 @@ function Header() {
           ))}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden shrink-0 lg:block">
           <a
             href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/"
             target="_blank"
             rel="noreferrer"
-            className="rounded-full border border-blue-500/50 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-300 transition hover:bg-blue-500 hover:text-white"
+            className="rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-blue-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
           >
             Let&apos;s Connect
           </a>
         </div>
 
         <button
-          className="rounded-lg border border-slate-700 p-2 text-xl text-slate-200 lg:hidden"
+          className="rounded-xl border border-slate-200 bg-white p-2 text-xl text-slate-700 shadow-sm lg:hidden"
           onClick={() => setIsOpen(!isOpen)}
           aria-label="Toggle menu"
         >
@@ -66,20 +64,23 @@ function Header() {
       </div>
 
       {isOpen && (
-        <div className="border-t border-slate-800 bg-slate-950 px-4 py-4 lg:hidden">
-          <div className="flex flex-col gap-3">
+        <div className="border-t border-slate-200 bg-white/95 px-4 py-4 shadow-lg lg:hidden">
+          <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:px-2">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={() => setIsOpen(false)}
                 className={({ isActive }) =>
-                  `rounded-md px-3 py-2 text-sm ${isActive ? 'bg-slate-800 text-blue-400' : 'text-slate-300 hover:bg-slate-900'}`
+                  `rounded-xl px-3 py-2 text-sm ${isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'}`
                 }
               >
                 {item.label}
               </NavLink>
             ))}
+            <a href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/" target="_blank" rel="noreferrer" className="mt-2 rounded-xl bg-blue-600 px-3 py-2.5 text-center text-sm font-semibold text-white">
+              Let&apos;s Connect
+            </a>
           </div>
         </div>
       )}

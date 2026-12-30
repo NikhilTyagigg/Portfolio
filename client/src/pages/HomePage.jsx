@@ -1,7 +1,9 @@
-import { motion, useMotionValue, useSpring, useTransform } from 'motion/react'
+import { lazy, Suspense, useState } from 'react'
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 import { FiArrowRight, FiDownload, FiGithub, FiLinkedin, FiMail } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+
+const HeroScene = lazy(() => import('../components/HeroScene'))
 
 const stats = [
   { label: 'Projects Completed', value: '18+', suffix: '' },
@@ -12,12 +14,21 @@ const stats = [
 
 const roles = ['Backend Developer', 'Software Engineer', 'Java Developer', 'Cloud Engineer']
 
+function SceneFallback() {
+  return (
+    <div className="scene-canvas-fallback" aria-hidden="true">
+      <div className="scene-fallback-monogram">NT</div>
+    </div>
+  )
+}
+
 function HomePage() {
-  const [activeLayer, setActiveLayer] = useState('orbit')
+  const [activeLayer, setActiveLayer] = useState(true)
+  const prefersReducedMotion = useReducedMotion()
   const pointerX = useMotionValue(0)
   const pointerY = useMotionValue(0)
-  const rotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [8, -8]), { stiffness: 140, damping: 18 })
-  const rotateY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-10, 10]), { stiffness: 140, damping: 18 })
+  const rotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [5, -5]), { stiffness: 140, damping: 22 })
+  const rotateY = useSpring(useTransform(pointerX, [-0.5, 0.5], [-6, 6]), { stiffness: 140, damping: 22 })
 
   const handleSceneMove = (event) => {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -32,84 +43,83 @@ function HomePage() {
 
   return (
     <div className="space-y-20 pb-16">
-      <section className="grid items-center gap-10 py-10 md:grid-cols-[1.2fr_0.8fr]">
-        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }}>
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-sm text-blue-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+      <section className="hero-grid grid items-center gap-8 py-8 md:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-12">
+        <motion.div
+          initial={{ opacity: 0, y: 22 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          <div className="hero-kicker mb-7 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]" />
             Available for opportunities
           </div>
 
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Nikhil Tyagi
+          <h1 className="hero-heading font-extrabold text-slate-950">
+            Nikhil<br />Tyagi<span className="text-blue-600">.</span>
           </h1>
 
-          <div className="mt-4 flex min-h-[3rem] items-center text-xl text-slate-300 sm:text-2xl">
-            <span className="mr-2 font-medium text-blue-400">I am a</span>
-            <span className="font-semibold text-violet-400">{roles[0]}</span>
+          <div className="mt-5 flex min-h-[2.4rem] items-center gap-2 text-lg text-slate-600 sm:text-xl">
+            <span className="font-medium">I am a</span>
+            <span className="font-semibold text-blue-700">{roles[0]}</span>
           </div>
 
-          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
+          <p className="mt-6 max-w-xl text-base leading-8 text-slate-600 sm:text-lg">
             Software engineer focused on building scalable backend systems, cloud-native products, and data-driven experiences using Java, Spring Boot, React, and modern DevOps tooling.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-4">
-            <a href="/resume" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-violet-600 px-5 py-3 font-semibold text-white shadow-glow transition hover:opacity-90">
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="/resume" className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 font-semibold text-white shadow-[0_12px_25px_rgba(37,99,235,0.2)] transition hover:-translate-y-0.5 hover:bg-blue-700">
               <FiDownload /> Download Resume
             </a>
-            <Link to="/contact" className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-5 py-3 font-semibold text-slate-100 transition hover:border-blue-500 hover:text-blue-300">
+            <Link to="/contact" className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3 font-semibold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:text-blue-700">
               Contact Me <FiArrowRight />
             </Link>
-            <Link to="/projects" className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-5 py-3 font-semibold text-slate-100 transition hover:border-violet-500 hover:text-violet-300">
+            <Link to="/projects" className="inline-flex items-center gap-2 rounded-full px-4 py-3 font-semibold text-slate-600 transition hover:text-blue-700">
               View Projects
             </Link>
           </div>
 
-          <div className="mt-8 flex gap-5 text-2xl text-slate-300">
-            <a href="https://github.com/NikhilTyagigg" target="_blank" rel="noreferrer" className="hover:text-white"><FiGithub /></a>
-            <a href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/" target="_blank" rel="noreferrer" className="hover:text-white"><FiLinkedin /></a>
-            <a href="mailto:placeholder@email.com" className="hover:text-white"><FiMail /></a>
+          <div className="mt-8 flex gap-5 text-xl text-slate-500">
+            <a href="https://github.com/NikhilTyagigg" target="_blank" rel="noreferrer" aria-label="GitHub" className="transition hover:-translate-y-0.5 hover:text-blue-700"><FiGithub /></a>
+            <a href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/" target="_blank" rel="noreferrer" aria-label="LinkedIn" className="transition hover:-translate-y-0.5 hover:text-blue-700"><FiLinkedin /></a>
+            <a href="mailto:placeholder@email.com" aria-label="Email" className="transition hover:-translate-y-0.5 hover:text-blue-700"><FiMail /></a>
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }} className="relative">
-          <div className="scene-aura" />
-          <div className="scene-stage" onMouseMove={handleSceneMove} onMouseLeave={resetScene}>
-            <motion.div className="scene-world" style={{ rotateX, rotateY }}>
-              <div className="scene-grid" />
-              <motion.div className="scene-orbit scene-orbit-one" animate={activeLayer === 'orbit' ? { rotateZ: 360 } : { rotateZ: 0 }} transition={{ duration: 18, repeat: Infinity, ease: 'linear' }} />
-              <motion.div className="scene-orbit scene-orbit-two" animate={{ rotateZ: -360 }} transition={{ duration: 24, repeat: Infinity, ease: 'linear' }} />
-              <motion.div className="scene-core" whileHover={{ scale: 1.08 }}>
-                <span>NT</span>
-                <small>BUILD / SHIP / SCALE</small>
-              </motion.div>
-              <div className="scene-node scene-node-java">JAVA</div>
-              <div className="scene-node scene-node-cloud">CLOUD</div>
-              <div className="scene-node scene-node-data">DATA</div>
-              <div className="scene-panel scene-panel-top">SYSTEMS <strong>01</strong></div>
-              <div className="scene-panel scene-panel-bottom">AVAILABLE <strong>NOW</strong></div>
-            </motion.div>
-            <div className="scene-label">INTERACTIVE / 3D PROFILE</div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.97, x: 16 }}
+          animate={{ opacity: 1, scale: 1, x: 0 }}
+          transition={{ duration: 0.75, delay: 0.12, ease: [0.2, 0.8, 0.2, 1] }}
+          className="hero-scene-wrap"
+          onMouseMove={handleSceneMove}
+          onMouseLeave={resetScene}
+          style={{ rotateX, rotateY, transformPerspective: 1100 }}
+        >
+          <div className="hero-scene">
+            <Suspense fallback={<SceneFallback />}>
+              <HeroScene isOrbiting={activeLayer && !prefersReducedMotion} pointerX={pointerX} pointerY={pointerY} />
+            </Suspense>
           </div>
-          <div className="mt-4 flex items-center justify-between px-2 text-xs uppercase tracking-[0.18em] text-slate-500">
-            <span>Move to explore</span>
-            <button type="button" onClick={() => setActiveLayer(activeLayer === 'orbit' ? 'still' : 'orbit')} className="text-blue-300 transition hover:text-white">
-              {activeLayer === 'orbit' ? 'Pause orbit' : 'Resume orbit'}
+          <div className="mt-4 flex items-center justify-between px-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+            <span>Move to explore · Interactive 3D</span>
+            <button type="button" onClick={() => setActiveLayer((current) => !current)} className="text-blue-700 transition hover:text-blue-900">
+              {activeLayer ? 'Pause orbit' : 'Resume orbit'}
             </button>
           </div>
         </motion.div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat, index) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.08, duration: 0.5 }}
-            className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-lg"
+            transition={{ delay: 0.2 + index * 0.08, duration: 0.5 }}
+            className="stat-card soft-card rounded-2xl p-5"
           >
-            <div className="text-3xl font-black text-white">{stat.value}<span className="text-blue-400">{stat.suffix}</span></div>
-            <div className="mt-2 text-sm text-slate-300">{stat.label}</div>
+            <div className="text-3xl font-extrabold tracking-tight text-slate-900">{stat.value}<span className="text-blue-600">{stat.suffix}</span></div>
+            <div className="mt-2 text-sm text-slate-500">{stat.label}</div>
           </motion.div>
         ))}
       </section>
