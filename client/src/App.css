@@ -53,6 +53,28 @@
   letter-spacing: -0.07em;
 }
 
+.visitor-pill {
+  display: flex;
+  min-width: 4.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #64748b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.visitor-pill strong {
+  color: #2563eb;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .nav-link {
   position: relative;
   white-space: nowrap;

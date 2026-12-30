@@ -1,6 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import axios from 'axios'
 import { FiMenu, FiX } from 'react-icons/fi'
-import { useState } from 'react'
+
+const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+let visitorCountRequest
 
 const navItems = [
   { label: 'Home', to: '/' },
@@ -17,10 +21,38 @@ const navItems = [
 
 function Header() {
   const [isOpen, setIsOpen] = useState(false)
+  const [visitorCount, setVisitorCount] = useState(null)
+
+  useEffect(() => {
+    const loadVisitorCount = () => {
+      if (visitorCountRequest) return visitorCountRequest
+
+      const hasVisited = sessionStorage.getItem('portfolio-visitor-recorded')
+      const isNewVisitor = !hasVisited
+
+      if (isNewVisitor) sessionStorage.setItem('portfolio-visitor-recorded', 'true')
+
+      visitorCountRequest = (isNewVisitor
+        ? axios.post(`${apiBase}/analytics/visitor`)
+        : axios.get(`${apiBase}/analytics/visitor-count`)
+      ).then((response) => response.data.visits)
+        .catch((error) => {
+          visitorCountRequest = null
+          if (isNewVisitor) sessionStorage.removeItem('portfolio-visitor-recorded')
+          throw error
+        })
+
+      return visitorCountRequest
+    }
+
+    loadVisitorCount()
+      .then(setVisitorCount)
+      .catch((error) => console.error('Unable to load visitor count:', error))
+  }, [])
 
   return (
     <header className="site-header">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
         <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="Nikhil Tyagi home">
           <div className="brand-mark">NT</div>
           <div>
@@ -43,12 +75,20 @@ function Header() {
           ))}
         </nav>
 
-        <div className="hidden shrink-0 lg:block">
+        <div className="flex shrink-0 items-center gap-3">
+          <div
+            className="visitor-pill"
+            aria-label={visitorCount === null ? 'Visitor count loading' : `${visitorCount} portfolio visitors`}
+            aria-live="polite"
+          >
+            <span>Visitors</span>
+            <strong>{visitorCount === null ? '—' : visitorCount.toLocaleString()}</strong>
+          </div>
           <a
             href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/"
             target="_blank"
             rel="noreferrer"
-            className="rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-blue-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
+            className="hidden rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-blue-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 lg:inline-flex"
           >
             Let&apos;s Connect
           </a>
@@ -58,6 +98,7 @@ function Header() {
           className="rounded-xl border border-slate-200 bg-white p-2 text-xl text-slate-700 shadow-sm lg:hidden"
           onClick={() => setIsOpen(!isOpen)}
           aria-label="Toggle menu"
+          aria-expanded={isOpen}
         >
           {isOpen ? <FiX /> : <FiMenu />}
         </button>
