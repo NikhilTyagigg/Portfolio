@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import axios from 'axios'
 import { FiMenu, FiX } from 'react-icons/fi'
+import { portfolioBuilderEnabled } from '../lib/portfolioBuilder'
 
 const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 let visitorCountRequest
@@ -92,6 +93,11 @@ function Header() {
           >
             Let&apos;s Connect
           </a>
+          {portfolioBuilderEnabled && (
+            <Link to="/register" className="hidden rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 lg:inline-flex">
+              Create a portfolio
+            </Link>
+          )}
         </div>
 
         <button
@@ -122,6 +128,11 @@ function Header() {
             <a href="https://www.linkedin.com/in/nikhil-tyagi-6040b6216/" target="_blank" rel="noreferrer" className="mt-2 rounded-xl bg-blue-600 px-3 py-2.5 text-center text-sm font-semibold text-white">
               Let&apos;s Connect
             </a>
+            {portfolioBuilderEnabled && (
+              <Link to="/register" onClick={() => setIsOpen(false)} className="mt-2 rounded-xl border border-blue-200 px-3 py-2.5 text-center text-sm font-semibold text-blue-700">
+                Create a portfolio
+              </Link>
+            )}
           </div>
         </div>
       )}

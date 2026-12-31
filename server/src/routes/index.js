@@ -21,4 +21,8 @@ router.use('/education', educationRoutes);
 router.use('/experience', experienceRoutes);
 router.use('/skills', skillRoutes);
 
+if (process.env.PORTFOLIO_BUILDER_ENABLED === 'true') {
+  router.use('/builder', require('./portfolioBuilderRoutes'));
+}
+
 module.exports = router;
