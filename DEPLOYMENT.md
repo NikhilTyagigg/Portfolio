@@ -70,11 +70,10 @@ git push origin main
 - Sign up with GitHub
 - Click **New +** > **Web Service**
 - Select your **Portfolio** repository
+- The repository's root `render.yaml` configures the service to use `server/` as its root directory and starts it with `npm start`. For a manually configured service, set **Root Directory** to `server`, **Build Command** to `npm ci`, and **Start Command** to `npm start` (not `npm run dev`).
 - Configure:
   - **Name**: `portfolio-server` (or any name)
   - **Environment**: `Node`
-  - **Build Command**: `npm install`
-  - **Start Command**: `npm start`
   - **Plan**: Free (select this)
 
 ### 2.3 Set Environment Variables
@@ -89,7 +88,8 @@ In the Render dashboard, add these environment variables:
 | `ADMIN_EMAIL` | `admin@portfolio.local` |
 | `ADMIN_PASSWORD` | Create a strong password |
 | `CLIENT_URL` | Your Vercel frontend URL (from step 3) |
-| `PORT` | `5000` |
+
+Render supplies `PORT` automatically; do not set it manually. `MONGODB_URI` is required for the server to start. If it is missing or the database cannot be reached, check the Render logs and the Atlas network access and connection-string settings.
 
 ⚠️ **Never commit secrets to Git** — use Render's dashboard to set environment variables.
 
@@ -172,6 +172,7 @@ git push origin main
 ### Backend won't start on Render
 - Check logs: Go to Render dashboard > Logs
 - Common issues:
+  - The service is using the wrong root directory or `npm run dev`; use root directory `server` and start command `npm start`.
   - MongoDB connection string invalid
   - Missing environment variables
   - Node version mismatch
