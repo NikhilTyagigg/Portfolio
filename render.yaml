@@ -21,4 +21,4 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: PORTFOLIO_BUILDER_ENABLED
-        value: "false"
+        value: "true"

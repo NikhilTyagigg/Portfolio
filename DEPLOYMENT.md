@@ -123,7 +123,6 @@ In the Vercel dashboard, under **Settings > Environment Variables**, add:
 
 ```
 VITE_API_URL=https://portfolio-server.onrender.com/api
-VITE_PORTFOLIO_BUILDER_ENABLED=false
 ```
 
 ### 3.4 Deploy
@@ -134,21 +133,20 @@ VITE_PORTFOLIO_BUILDER_ENABLED=false
 
 ---
 
-## Optional: Multi-user Portfolio Builder
+## Multi-user Portfolio Builder
 
-The builder is an additive, independent feature. It is **disabled by default** and does not change `/`, existing admin authentication, or existing portfolio collections. It stores accounts and profile data only in a new MongoDB `builderportfolios` collection. Builder tokens use a separate signing key derived from `JWT_SECRET` and are not accepted by the existing admin APIs.
+The builder is an additive, independent feature. Production builds enable its UI and the Render blueprint enables its API. It does not change `/`, existing admin authentication, or existing portfolio collections. It stores accounts and profile data only in a new MongoDB `builderportfolios` collection. Builder tokens use a separate signing key derived from `JWT_SECRET` and are not accepted by the existing admin APIs.
 
-To test it in a preview environment, back up the database first, then set both flags in that preview:
+The frontend flag is in `client/.env.production`; set `VITE_PORTFOLIO_BUILDER_ENABLED=false` in the Vercel project environment to override and disable it. The backend flag is defined in `render.yaml`; set `PORTFOLIO_BUILDER_ENABLED=false` in Render to override and disable the API.
 
-- Render: `PORTFOLIO_BUILDER_ENABLED=true`
-- Vercel: `VITE_PORTFOLIO_BUILDER_ENABLED=true` (rebuild the frontend after changing it)
+To test it in a preview environment, back up the database first and set both flags to `true` in that preview. When enabled, the app exposes `/register`, `/login`, `/dashboard`, and public pages at `/portfolio/:username`. Set both flags to `false` (or remove the frontend production file and Render blueprint entry) to disable the feature. Existing portfolio pages and data remain available.
 
 When enabled, the app exposes `/register`, `/login`, `/dashboard`, and public pages at `/portfolio/:username`. Set the client and server flags back to `false` (or remove them) to disable the feature. Existing portfolio pages and data remain available.
 
 ### Backup and rollback
 
 1. Before enabling the feature against a database, create and verify a MongoDB Atlas snapshot/export. Do not apply a migration: the builder creates only its new collection and indexes.
-2. Test using a preview deployment and preferably a separate database. Do not set either production flag without explicit approval.
+2. Test using a preview deployment and preferably a separate database before promoting this branch to production.
 3. To roll back the code, disable both flags and redeploy the prior app version. This does not remove builder records or affect existing collections.
 4. If recovery is needed, restore a snapshot to a separate database/cluster and selectively recover `builderportfolios`; do not restore over the live database or drop collections.
 
@@ -164,15 +162,9 @@ Use Render's dashboard to set all sensitive values. Do not create `.env` files i
 ### For Vercel Frontend:
 ```env
 VITE_API_URL=https://your-render-backend-url.onrender.com/api
-VITE_PORTFOLIO_BUILDER_ENABLED=false
 ```
 
-Then push your code:
-```bash
-git add .
-git commit -m "Update production configuration"
-git push origin main
-```
+The `client/.env.production` file enables the frontend builder for Vercel production builds. Confirm the Vercel root directory is `client`. Render's blueprint enables the API using `PORTFOLIO_BUILDER_ENABLED=true`. Override either setting to `false` in its hosting dashboard to roll back the feature without removing user data.
 
 ---
 
