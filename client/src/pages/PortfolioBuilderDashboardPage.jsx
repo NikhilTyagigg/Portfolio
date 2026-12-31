@@ -8,6 +8,8 @@ import {
   FiChevronUp,
   FiCopy,
   FiExternalLink,
+  FiEye,
+  FiGlobe,
   FiLogOut,
   FiSliders,
   FiUploadCloud
@@ -34,7 +36,8 @@ const emptyPortfolio = {
   achievements: [],
   themePreset: 'general',
   allowResumeDownload: true,
-  hasGeneratedPortfolio: false
+  hasGeneratedPortfolio: false,
+  isPublished: false
 }
 
 const formatRecords = (records, fields) => (records || [])
@@ -180,10 +183,22 @@ function PortfolioBuilderDashboardPage() {
       {/* Top Personalized Header */}
       <div className="pb-glass-strong flex flex-wrap items-center justify-between gap-5 rounded-[2rem] p-7 sm:p-9">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: theme.accentText }}>
-            {portfolio.professionLabel || theme.label}
-            {portfolio.experienceLevel ? ` · ${portfolio.experienceLevel}` : ''}
-          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: theme.accentText }}>
+              {portfolio.professionLabel || theme.label}
+              {portfolio.experienceLevel ? ` · ${portfolio.experienceLevel}` : ''}
+            </p>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]"
+              style={{
+                background: portfolio.isPublished !== false ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.16)',
+                color: portfolio.isPublished !== false ? '#047857' : '#b45309'
+              }}
+            >
+              {portfolio.isPublished !== false ? <FiGlobe /> : <FiEye />}
+              {portfolio.isPublished !== false ? 'Live' : 'Draft'}
+            </span>
+          </div>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight" style={{ color: '#0f172a' }}>
             {portfolio.name}
           </h1>
@@ -193,6 +208,19 @@ function PortfolioBuilderDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => updateSetting({ isPublished: portfolio.isPublished === false })}
+            className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5"
+            style={{
+              background: portfolio.isPublished === false ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(241,245,249,0.95)',
+              color: portfolio.isPublished === false ? '#ffffff' : '#334155',
+              border: portfolio.isPublished === false ? 'none' : '1px solid rgba(203,213,225,0.9)'
+            }}
+          >
+            {portfolio.isPublished === false ? <FiGlobe /> : <FiEye />}
+            {portfolio.isPublished === false ? 'Publish Live' : 'Set to Draft'}
+          </button>
           <Link
             to={`/portfolio/${portfolio.username}`}
             className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5"
@@ -201,7 +229,7 @@ function PortfolioBuilderDashboardPage() {
               color: '#ffffff'
             }}
           >
-            View 3D Portfolio <FiExternalLink />
+            {portfolio.isPublished === false ? 'Preview 3D Portfolio' : 'View Live Portfolio'} <FiExternalLink />
           </Link>
           <Link
             to="/upload"

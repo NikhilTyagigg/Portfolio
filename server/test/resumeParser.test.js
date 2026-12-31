@@ -185,3 +185,18 @@ test('parses inline single-line projects with descriptions and embedded domains'
   assert.equal(parsed.projects[1].title, 'Accessible Ashoka (iOS/Android)');
   assert.equal(parsed.projects[2].url, 'https://veriquon.com/');
 });
+
+test('supports Draft vs Published visibility without breaking existing records', () => {
+  const draft = publicPortfolio({ name: 'Draft User', username: 'draft-u', isPublished: false });
+  assert.equal(draft.isPublished, false);
+
+  const published = publicPortfolio({ name: 'Live User', username: 'live-u', isPublished: true });
+  assert.equal(published.isPublished, true);
+
+  // Backward compatibility: legacy records without isPublished stay live
+  const legacy = publicPortfolio({ name: 'Legacy User', username: 'legacy-u' });
+  assert.equal(legacy.isPublished, true);
+
+  assert.deepEqual(sanitizePortfolioUpdate({ isPublished: true }), { isPublished: true });
+  assert.throws(() => sanitizePortfolioUpdate({ isPublished: 'yes' }), /boolean/);
+});

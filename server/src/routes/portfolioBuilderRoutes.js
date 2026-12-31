@@ -44,8 +44,20 @@ const accountResponse = (account) => ({
   id: account._id.toString(),
   username: account.username,
   name: account.name,
-  hasGeneratedPortfolio: Boolean(account.hasGeneratedPortfolio)
+  hasGeneratedPortfolio: Boolean(account.hasGeneratedPortfolio),
+  isPublished: account.isPublished !== false
 });
+
+const getOptionalBuilderId = (req) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(authHeader.slice('Bearer '.length), builderSigningSecret());
+    return decoded.scope === 'portfolio-builder' && decoded.id ? decoded.id : null;
+  } catch {
+    return null;
+  }
+};
 
 router.post('/auth/register', async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -160,6 +172,15 @@ router.patch('/me/settings', builderAuthMiddleware, async (req, res) => {
     }
     allowed.allowResumeDownload = body.allowResumeDownload;
   }
+  if (Object.hasOwn(body, 'isPublished')) {
+    if (typeof body.isPublished !== 'boolean') {
+      return res.status(400).json({ message: 'isPublished must be a boolean' });
+    }
+    allowed.isPublished = body.isPublished;
+    if (body.isPublished) {
+      allowed.publishedAt = new Date();
+    }
+  }
   if (Object.hasOwn(body, 'themePreset')) {
     try {
       const sanitized = sanitizePortfolioUpdate({ themePreset: body.themePreset });
@@ -185,6 +206,25 @@ router.patch('/me/settings', builderAuthMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Updating builder settings failed:', error.stack || error.message);
     return res.status(500).json({ message: 'Failed to update settings' });
+  }
+});
+
+router.post('/me/publish', builderAuthMiddleware, async (req, res) => {
+  try {
+    const account = await BuilderPortfolio.findOneAndUpdate(
+      { _id: req.builder.id, isActive: true, hasGeneratedPortfolio: true },
+      { $set: { isPublished: true, publishedAt: new Date() } },
+      { new: true, runValidators: true }
+    );
+    if (!account) {
+      return res.status(404).json({ message: 'Please generate your portfolio before publishing.' });
+    }
+    return res.json({
+      portfolio: { ...publicPortfolio(account), isOwner: true }
+    });
+  } catch (error) {
+    console.error('Publishing builder portfolio failed:', error.stack || error.message);
+    return res.status(500).json({ message: 'Failed to publish portfolio' });
   }
 });
 
@@ -245,7 +285,9 @@ router.post('/resume/generate', builderAuthMiddleware, (req, res) => {
           uploadedAt: new Date()
         },
         hasGeneratedPortfolio: true,
-        generatedAt: new Date()
+        generatedAt: new Date(),
+        // Start newly generated portfolios as private drafts until the user approves & publishes
+        isPublished: account.hasGeneratedPortfolio ? account.isPublished !== false : false
       };
 
       const updated = await BuilderPortfolio.findOneAndUpdate(
@@ -292,7 +334,15 @@ router.get('/portfolio/:username', async (req, res) => {
     if (!account) {
       return res.status(404).json({ message: 'Portfolio not found' });
     }
-    return res.json(publicPortfolio(account));
+
+    const viewerId = getOptionalBuilderId(req);
+    const isOwner = Boolean(viewerId && account._id && account._id.toString() === viewerId);
+
+    if (account.isPublished === false && !isOwner) {
+      return res.status(404).json({ message: 'This portfolio is currently a private draft.' });
+    }
+
+    return res.json({ ...publicPortfolio(account), isOwner });
   } catch (error) {
     console.error('Loading public builder portfolio failed:', error.stack || error.message);
     return res.status(500).json({ message: 'Failed to load portfolio' });
@@ -307,6 +357,12 @@ router.get('/portfolio/:username/resume', async (req, res) => {
     }
     const account = await BuilderPortfolio.findOne({ username, isActive: true });
     if (!account || account.allowResumeDownload === false || !account.resumeFile?.storedName) {
+      return res.status(404).json({ message: 'Resume download is not available' });
+    }
+
+    const viewerId = getOptionalBuilderId(req);
+    const isOwner = Boolean(viewerId && account._id && account._id.toString() === viewerId);
+    if (account.isPublished === false && !isOwner) {
       return res.status(404).json({ message: 'Resume download is not available' });
     }
 

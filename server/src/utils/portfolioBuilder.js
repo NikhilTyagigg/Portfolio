@@ -118,6 +118,7 @@ const sanitizePortfolioUpdate = (input) => {
     'skills',
     'achievements',
     'allowResumeDownload',
+    'isPublished',
     ...Object.keys(recordFields)
   ];
   if (Object.keys(input).some((key) => !allowedFields.includes(key))) {
@@ -141,6 +142,12 @@ const sanitizePortfolioUpdate = (input) => {
       throw new TypeError('allowResumeDownload must be a boolean');
     }
     updates.allowResumeDownload = input.allowResumeDownload;
+  }
+  if (Object.hasOwn(input, 'isPublished')) {
+    if (typeof input.isPublished !== 'boolean') {
+      throw new TypeError('isPublished must be a boolean');
+    }
+    updates.isPublished = input.isPublished;
   }
   if (Object.hasOwn(input, 'skills')) {
     if (!Array.isArray(input.skills) || input.skills.length > 30) {
@@ -220,7 +227,9 @@ const publicPortfolio = (portfolio) => {
     hasResumeDownload,
     resumeFileName: hasResumeDownload ? (portfolio.resumeFile?.originalName || 'resume.pdf') : '',
     hasGeneratedPortfolio: Boolean(portfolio.hasGeneratedPortfolio),
-    generatedAt: portfolio.generatedAt || null
+    generatedAt: portfolio.generatedAt || null,
+    isPublished: portfolio.isPublished !== false,
+    publishedAt: portfolio.publishedAt || null
   };
 };
 

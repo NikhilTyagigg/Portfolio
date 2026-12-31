@@ -96,6 +96,8 @@ const builderPortfolioSchema = new mongoose.Schema(
     resumeFile: { type: resumeFileSchema, default: undefined },
     hasGeneratedPortfolio: { type: Boolean, default: false },
     generatedAt: { type: Date },
+    isPublished: { type: Boolean, default: false },
+    publishedAt: { type: Date },
     isActive: { type: Boolean, default: true }
   },
   { timestamps: true, collection: 'builderportfolios' }
