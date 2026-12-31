@@ -5,6 +5,7 @@ import Header from './components/Header'
 import Footer from './components/Footer'
 import IntroSplash from './components/IntroSplash'
 import HomePage from './pages/HomePage'
+import { portfolioBuilderEnabled } from './lib/portfolioBuilder'
 import './index.css'
 import './App.css'
 
@@ -17,6 +18,29 @@ const ResumePage = lazy(() => import('./pages/ResumePage'))
 const GithubDashboardPage = lazy(() => import('./pages/GithubDashboardPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
+const RegisterPage = lazy(() => import('./pages/PortfolioBuilderAuthPage').then((module) => ({ default: module.RegisterPage })))
+const LoginPage = lazy(() => import('./pages/PortfolioBuilderAuthPage').then((module) => ({ default: module.LoginPage })))
+const ResumeUploadPage = lazy(() => import('./pages/ResumeUploadPage'))
+const PortfolioBuilderDashboardPage = lazy(() => import('./pages/PortfolioBuilderDashboardPage'))
+const GeneratedPortfolioPage = lazy(() => import('./pages/GeneratedPortfolioPage'))
+
+function PortfolioBuilderDisabledPage() {
+  return (
+    <div className="soft-card mx-auto my-12 max-w-2xl rounded-3xl p-8 text-center">
+      <h1 className="text-2xl font-bold text-slate-900">Portfolio builder is unavailable</h1>
+      <p className="mt-3 text-slate-600">The portfolio builder is currently disabled. The original portfolio remains available.</p>
+    </div>
+  )
+}
+
+const isStandaloneGeneratedRoute = (pathname) => pathname.startsWith('/portfolio/')
+const isBuilderRoute = (pathname) => (
+  pathname === '/register'
+  || pathname === '/login'
+  || pathname === '/upload'
+  || pathname === '/dashboard'
+  || pathname.startsWith('/portfolio/')
+)
 
 function RoutedContent() {
   const location = useLocation()
@@ -40,38 +64,64 @@ function RoutedContent() {
           <Route path="/github" element={<GithubDashboardPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/register" element={portfolioBuilderEnabled ? <RegisterPage /> : <PortfolioBuilderDisabledPage />} />
+          <Route path="/login" element={portfolioBuilderEnabled ? <LoginPage /> : <PortfolioBuilderDisabledPage />} />
+          <Route path="/upload" element={portfolioBuilderEnabled ? <ResumeUploadPage /> : <PortfolioBuilderDisabledPage />} />
+          <Route path="/dashboard" element={portfolioBuilderEnabled ? <PortfolioBuilderDashboardPage /> : <PortfolioBuilderDisabledPage />} />
+          <Route path="/portfolio/:username" element={portfolioBuilderEnabled ? <GeneratedPortfolioPage /> : <PortfolioBuilderDisabledPage />} />
         </Routes>
       </Suspense>
     </motion.div>
   )
 }
 
-function App() {
+function AppLayout() {
+  const location = useLocation()
+  const standalone = isStandaloneGeneratedRoute(location.pathname)
+  const onBuilderPage = isBuilderRoute(location.pathname)
+
   const [showSplash, setShowSplash] = useState(() => {
+    if (onBuilderPage) return false
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
     return !sessionStorage.getItem('portfolio-intro-seen')
   })
 
   useEffect(() => {
-    if (!showSplash) return undefined
+    if (!showSplash || onBuilderPage) return undefined
 
     sessionStorage.setItem('portfolio-intro-seen', 'true')
     const timeout = window.setTimeout(() => setShowSplash(false), 1950)
     return () => window.clearTimeout(timeout)
-  }, [showSplash])
+  }, [showSplash, onBuilderPage])
+
+  if (standalone) {
+    return (
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">Loading portfolio…</div>}>
+        <Routes>
+          <Route path="/portfolio/:username" element={portfolioBuilderEnabled ? <GeneratedPortfolioPage /> : <PortfolioBuilderDisabledPage />} />
+        </Routes>
+      </Suspense>
+    )
+  }
 
   return (
+    <div className="site-shell">
+      <Header />
+      <main className="site-content mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <RoutedContent />
+      </main>
+      <Footer />
+      <AnimatePresence>
+        {showSplash && !onBuilderPage && <IntroSplash onSkip={() => setShowSplash(false)} />}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function App() {
+  return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <div className="site-shell">
-        <Header />
-        <main className="site-content mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <RoutedContent />
-        </main>
-        <Footer />
-        <AnimatePresence>
-          {showSplash && <IntroSplash onSkip={() => setShowSplash(false)} />}
-        </AnimatePresence>
-      </div>
+      <AppLayout />
     </BrowserRouter>
   )
 }

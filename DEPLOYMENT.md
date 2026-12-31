@@ -123,6 +123,7 @@ In the Vercel dashboard, under **Settings > Environment Variables**, add:
 
 ```
 VITE_API_URL=https://portfolio-server.onrender.com/api
+VITE_PORTFOLIO_BUILDER_ENABLED=false
 ```
 
 ### 3.4 Deploy
@@ -130,6 +131,26 @@ VITE_API_URL=https://portfolio-server.onrender.com/api
 - Wait for build and deployment (2-3 minutes)
 - Your portfolio will be live at a Vercel URL
 - You can add a custom domain if desired
+
+---
+
+## Optional: Multi-user Portfolio Builder
+
+The builder is an additive, independent feature. It is **disabled by default** and does not change `/`, existing admin authentication, or existing portfolio collections. It stores accounts and profile data only in a new MongoDB `builderportfolios` collection. Builder tokens use a separate signing key derived from `JWT_SECRET` and are not accepted by the existing admin APIs.
+
+To test it in a preview environment, back up the database first, then set both flags in that preview:
+
+- Render: `PORTFOLIO_BUILDER_ENABLED=true`
+- Vercel: `VITE_PORTFOLIO_BUILDER_ENABLED=true` (rebuild the frontend after changing it)
+
+When enabled, the app exposes `/register`, `/login`, `/dashboard`, and public pages at `/portfolio/:username`. Set the client and server flags back to `false` (or remove them) to disable the feature. Existing portfolio pages and data remain available.
+
+### Backup and rollback
+
+1. Before enabling the feature against a database, create and verify a MongoDB Atlas snapshot/export. Do not apply a migration: the builder creates only its new collection and indexes.
+2. Test using a preview deployment and preferably a separate database. Do not set either production flag without explicit approval.
+3. To roll back the code, disable both flags and redeploy the prior app version. This does not remove builder records or affect existing collections.
+4. If recovery is needed, restore a snapshot to a separate database/cluster and selectively recover `builderportfolios`; do not restore over the live database or drop collections.
 
 ---
 
@@ -143,6 +164,7 @@ Use Render's dashboard to set all sensitive values. Do not create `.env` files i
 ### For Vercel Frontend:
 ```env
 VITE_API_URL=https://your-render-backend-url.onrender.com/api
+VITE_PORTFOLIO_BUILDER_ENABLED=false
 ```
 
 Then push your code:
