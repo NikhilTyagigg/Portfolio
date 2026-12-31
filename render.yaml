@@ -20,5 +20,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: CLIENT_URL
+        value: https://portfolio-ten-kappa-nv07n7yzk1.vercel.app
       - key: PORTFOLIO_BUILDER_ENABLED
         value: "true"

@@ -1,0 +1,22 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/portfolio/:username",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(bot|crawler|spider|facebookexternalhit|LinkedInBot|WhatsApp|Slackbot|Discordbot|TelegramBot|Twitterbot|Googlebot|bingbot).*"
+        }
+      ],
+      "destination": "https://portfolio-server.onrender.com/api/builder/portfolio/:username/seo"
+    },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/upload", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/portfolio/:username", "destination": "/index.html" }
+  ]
+}

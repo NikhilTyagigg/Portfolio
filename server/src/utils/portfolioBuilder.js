@@ -308,9 +308,8 @@ const resolvePublishStatus = (portfolio) => {
   if (portfolio.publishStatus === 'PUBLISHED' || portfolio.publishStatus === 'DRAFT' || portfolio.publishStatus === 'UNPUBLISHED') {
     return portfolio.publishStatus;
   }
-  // Backward compatibility for legacy records without publishStatus
-  if (portfolio.isPublished === false) return 'DRAFT';
-  return 'PUBLISHED';
+  // Legacy records without an explicit unpublished marker remain public.
+  return portfolio.isPublished === false ? 'DRAFT' : 'PUBLISHED';
 };
 
 const computeHasResumeDownload = (portfolio, overrides = {}) => {
@@ -373,7 +372,10 @@ const buildPortfolioSnapshot = (portfolio, overrides = {}) => {
     allowResumeDownload: source.allowResumeDownload !== false,
     allowIndexing: source.allowIndexing !== false,
     hasResumeDownload,
-    resumeFileName: hasResumeDownload ? (portfolio.resumeFile?.originalName || 'resume.pdf') : ''
+    resumeFileName: hasResumeDownload
+      ? (source.resumeFileName || source.resumeFile?.originalName || portfolio.resumeFile?.originalName || 'resume.pdf')
+      : '',
+    resumeFileVersionId: source.resumeFileVersionId || source.resumeFile?.versionId || ''
   };
 };
 
@@ -408,8 +410,10 @@ const publicPortfolio = (portfolio) => {
     : sourceDoc;
   const snapshot = buildPortfolioSnapshot(sourceDoc, effectiveSource);
 
+  const publicSnapshot = { ...snapshot };
+  delete publicSnapshot.resumeFileVersionId;
   return {
-    ...snapshot,
+    ...publicSnapshot,
     hasGeneratedPortfolio: Boolean(sourceDoc.hasGeneratedPortfolio),
     hasUnpublishedChanges: Boolean(sourceDoc.hasUnpublishedChanges),
     generatedAt: sourceDoc.generatedAt || null,
@@ -429,8 +433,10 @@ const publicPublishedPortfolio = (portfolio) => {
     : sourceDoc;
   const snapshot = buildPortfolioSnapshot(sourceDoc, baseData);
 
+  const publicSnapshot = { ...snapshot };
+  delete publicSnapshot.resumeFileVersionId;
   return {
-    ...snapshot,
+    ...publicSnapshot,
     publishStatus,
     isPublished: publishStatus === 'PUBLISHED',
     publishedVersion: Number(sourceDoc.publishedVersion || 0),

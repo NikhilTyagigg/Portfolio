@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fi'
 import { portfolioBuilderApi, portfolioBuilderTokenKey } from '../lib/portfolioBuilder'
 import { THEME_OPTIONS, resolveTheme } from '../lib/portfolioThemes'
+import PortfolioPublishSuccess from '../components/builder/PortfolioPublishSuccess'
 import '../styles/portfolioBuilder.css'
 
 const emptyPortfolio = {
@@ -69,6 +70,11 @@ function PortfolioBuilderDashboardPage() {
   const [educationText, setEducationText] = useState('')
   const [showEditor, setShowEditor] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [publishedDialogOpen, setPublishedDialogOpen] = useState(false)
+  const [publishedUrl, setPublishedUrl] = useState('')
+  const [publishing, setPublishing] = useState(false)
+  const [unpublishing, setUnpublishing] = useState(false)
+  const [unpublishError, setUnpublishError] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -105,6 +111,12 @@ function PortfolioBuilderDashboardPage() {
       .finally(() => setLoading(false))
   }, [navigate, token])
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('edit') === 'true') {
+      setShowEditor(true)
+    }
+  }, [])
+
   const updateSetting = async (patch) => {
     setError('')
     setMessage('')
@@ -135,6 +147,13 @@ function PortfolioBuilderDashboardPage() {
         website: portfolio.website,
         github: portfolio.github,
         linkedin: portfolio.linkedin,
+        profilePicture: portfolio.profilePicture || '',
+        templateId: portfolio.templateId || portfolio.themePreset,
+        templateVersion: portfolio.templateVersion || '1.0.0',
+        themeConfiguration: portfolio.themeConfiguration || {},
+        animationConfiguration: portfolio.animationConfiguration || {},
+        allowResumeDownload: portfolio.allowResumeDownload !== false,
+        allowIndexing: portfolio.allowIndexing !== false,
         skills: skillsText.split(',').map((skill) => skill.trim()).filter(Boolean),
         projects: parseRecords(projectsText, ['title', 'description', 'url', 'techStack'], 'title'),
         experience: parseRecords(experienceText, ['role', 'company', 'period', 'description'], 'role'),
@@ -144,7 +163,9 @@ function PortfolioBuilderDashboardPage() {
         headers: { Authorization: `Bearer ${token}` }
       })
       setPortfolio(response.data)
-      setMessage('Your portfolio changes are saved.')
+      setMessage(response.data.hasUnpublishedChanges
+        ? 'Your changes are saved as a draft. Publish Changes to update the live site.'
+        : 'Your portfolio changes are saved.')
     } catch (requestError) {
       setError(requestError.response?.data?.message || requestError.message || 'Unable to save your portfolio.')
     } finally {
@@ -157,13 +178,67 @@ function PortfolioBuilderDashboardPage() {
   }
 
   const copyLink = async () => {
-    const shareUrl = `${window.location.origin}/portfolio/${portfolio.username}`
+    const shareUrl = `${window.location.origin}/portfolio/${portfolio.portfolioSlug || portfolio.username}`
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
       setMessage(shareUrl)
+    }
+  }
+
+  const publishPortfolio = async () => {
+    if (publishing) return
+    setPublishing(true)
+    setError('')
+    setMessage('')
+    try {
+      const { data } = await axios.post(`${portfolioBuilderApi}/me/publish`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      const slug = data.portfolioSlug || data.portfolio?.portfolioSlug || portfolio.username
+      const { data: publicData } = await axios.get(
+        `${portfolioBuilderApi}/portfolio/${encodeURIComponent(slug)}`,
+        { headers: { 'Cache-Control': 'no-cache' } }
+      )
+      if (publicData.publishStatus !== 'PUBLISHED' || publicData.username !== portfolio.username) {
+        throw new Error('The server saved the publish request but did not confirm public availability. Please retry.')
+      }
+      setPortfolio({ ...data.portfolio, ...publicData, isOwner: true, hasUnpublishedChanges: false })
+      setPublishedUrl(data.publicUrl || `${window.location.origin}${data.publicPath || `/portfolio/${slug}`}`)
+      setPublishedDialogOpen(true)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Unable to publish your portfolio.')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const unpublishPortfolio = async () => {
+    setUnpublishing(true)
+    setUnpublishError('')
+    try {
+      const { data } = await axios.post(`${portfolioBuilderApi}/me/unpublish`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      try {
+        await axios.get(`${portfolioBuilderApi}/portfolio/${encodeURIComponent(portfolio.username)}`, {
+          headers: { 'Cache-Control': 'no-cache' }
+        })
+        throw new Error('The server has not yet removed public access. Please try again.')
+      } catch (requestError) {
+        if (requestError.response?.status !== 404) throw requestError
+      }
+      setPortfolio(data.portfolio)
+      setPublishedDialogOpen(false)
+      setMessage('Your portfolio is unpublished and no longer publicly accessible.')
+    } catch (requestError) {
+      const message = requestError.response?.data?.message || requestError.message || 'Unable to unpublish your portfolio.'
+      setUnpublishError(message)
+      setError(message)
+    } finally {
+      setUnpublishing(false)
     }
   }
 
@@ -176,7 +251,7 @@ function PortfolioBuilderDashboardPage() {
     return <div className="py-16 text-center text-sm font-medium text-slate-600">Loading your portfolio dashboard…</div>
   }
 
-  const theme = resolveTheme(portfolio.themePreset || portfolio.profession)
+  const theme = resolveTheme(portfolio.templateId || portfolio.themePreset || portfolio.profession, portfolio.themeConfiguration)
 
   return (
     <section className="mx-auto max-w-5xl space-y-6 py-8">
@@ -191,36 +266,47 @@ function PortfolioBuilderDashboardPage() {
             <span
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]"
               style={{
-                background: portfolio.isPublished !== false ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.16)',
-                color: portfolio.isPublished !== false ? '#047857' : '#b45309'
+                background: portfolio.isPublished === true ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.16)',
+                color: portfolio.isPublished === true ? '#047857' : '#b45309'
               }}
             >
-              {portfolio.isPublished !== false ? <FiGlobe /> : <FiEye />}
-              {portfolio.isPublished !== false ? 'Live' : 'Draft'}
+              {portfolio.isPublished === true ? <FiGlobe /> : <FiEye />}
+              {portfolio.isPublished === true ? 'Live' : 'Draft'}
             </span>
           </div>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight" style={{ color: '#0f172a' }}>
             {portfolio.name}
           </h1>
           <p className="mt-1 text-sm" style={{ color: '#64748b' }}>
-            Public portfolio: <strong style={{ color: '#334155' }}>/portfolio/{portfolio.username}</strong>
+            Public portfolio: <strong style={{ color: '#334155' }}>/portfolio/{portfolio.portfolioSlug || portfolio.username}</strong>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => updateSetting({ isPublished: portfolio.isPublished === false })}
+            disabled={publishing || (portfolio.isPublished === true && !portfolio.hasUnpublishedChanges)}
+            onClick={publishPortfolio}
             className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5"
             style={{
-              background: portfolio.isPublished === false ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(241,245,249,0.95)',
-              color: portfolio.isPublished === false ? '#ffffff' : '#334155',
-              border: portfolio.isPublished === false ? 'none' : '1px solid rgba(203,213,225,0.9)'
+              background: portfolio.isPublished !== true || portfolio.hasUnpublishedChanges ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(241,245,249,0.95)',
+              color: portfolio.isPublished !== true || portfolio.hasUnpublishedChanges ? '#ffffff' : '#64748b',
+              border: portfolio.isPublished !== true || portfolio.hasUnpublishedChanges ? 'none' : '1px solid rgba(203,213,225,0.9)'
             }}
           >
-            {portfolio.isPublished === false ? <FiGlobe /> : <FiEye />}
-            {portfolio.isPublished === false ? 'Publish Live' : 'Set to Draft'}
+            <FiGlobe />
+            {publishing ? 'Publishing…' : portfolio.isPublished === true ? (portfolio.hasUnpublishedChanges ? 'Publish Changes' : 'Published') : 'Publish Live'}
           </button>
+          {portfolio.isPublished === true && (
+            <button
+              type="button"
+              disabled={unpublishing}
+              onClick={unpublishPortfolio}
+              className="rounded-full border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-60"
+            >
+              {unpublishing ? 'Unpublishing…' : 'Unpublish'}
+            </button>
+          )}
           <Link
             to={`/portfolio/${portfolio.username}`}
             className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-md transition hover:-translate-y-0.5"
@@ -229,7 +315,7 @@ function PortfolioBuilderDashboardPage() {
               color: '#ffffff'
             }}
           >
-            {portfolio.isPublished === false ? 'Preview 3D Portfolio' : 'View Live Portfolio'} <FiExternalLink />
+            {portfolio.isPublished === true ? 'View Live Portfolio' : 'Preview 3D Portfolio'} <FiExternalLink />
           </Link>
           <Link
             to="/upload"
@@ -237,14 +323,16 @@ function PortfolioBuilderDashboardPage() {
           >
             <FiUploadCloud /> Re-upload Resume
           </Link>
-          <button
-            type="button"
-            onClick={copyLink}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            {copied ? <FiCheck style={{ color: '#059669' }} /> : <FiCopy />}
-            {copied ? 'Copied' : 'Copy Link'}
-          </button>
+          {portfolio.isPublished === true && (
+            <button
+              type="button"
+              onClick={copyLink}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              {copied ? <FiCheck style={{ color: '#059669' }} /> : <FiCopy />}
+              {copied ? 'Copied' : 'Copy Link'}
+            </button>
+          )}
           <button
             type="button"
             onClick={logout}
@@ -350,6 +438,72 @@ function PortfolioBuilderDashboardPage() {
               <TextField label="Website URL" name="website" value={portfolio.website} onChange={updateField} />
               <TextField label="GitHub URL" name="github" value={portfolio.github} onChange={updateField} />
               <TextField label="LinkedIn URL" name="linkedin" value={portfolio.linkedin} onChange={updateField} />
+              <TextField label="Profile picture URL" name="profilePicture" value={portfolio.profilePicture} onChange={updateField} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-slate-700">
+                Accent color
+                <input
+                  type="color"
+                  value={portfolio.themeConfiguration?.accent || theme.accent}
+                  onChange={(event) => setPortfolio((current) => ({
+                    ...current,
+                    themeConfiguration: { ...current.themeConfiguration, accent: event.target.value }
+                  }))}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white p-1"
+                />
+              </label>
+              {[
+                ['splashEnabled', 'Cinematic splash screen'],
+                ['sceneEnabled', '3D scene'],
+                ['scrollAnimations', 'Scroll animations']
+              ].map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={portfolio.animationConfiguration?.[key] !== false}
+                    onChange={(event) => setPortfolio((current) => ({
+                      ...current,
+                      animationConfiguration: {
+                        ...current.animationConfiguration,
+                        [key]: event.target.checked
+                      }
+                    }))}
+                    className="h-4 w-4 rounded accent-blue-600"
+                  />
+                  {label}
+                </label>
+              ))}
+              <label className="block text-sm font-medium text-slate-700">
+                Parallax intensity
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={portfolio.animationConfiguration?.parallaxIntensity ?? 1}
+                  onChange={(event) => setPortfolio((current) => ({
+                    ...current,
+                    animationConfiguration: {
+                      ...current.animationConfiguration,
+                      parallaxIntensity: Number(event.target.value)
+                    }
+                  }))}
+                  className="mt-3 w-full accent-blue-600"
+                />
+              </label>
+              <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={portfolio.allowIndexing !== false}
+                  onChange={(event) => setPortfolio((current) => ({
+                    ...current,
+                    allowIndexing: event.target.checked
+                  }))}
+                  className="h-4 w-4 rounded accent-blue-600"
+                />
+                Allow search engine indexing
+              </label>
             </div>
             <TextArea label="Professional summary" name="bio" value={portfolio.bio} onChange={updateField} rows={4} />
             <TextArea label="Skills (comma separated)" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} rows={2} />
@@ -366,6 +520,17 @@ function PortfolioBuilderDashboardPage() {
           </form>
         )}
       </div>
+      {publishedDialogOpen && (
+        <PortfolioPublishSuccess
+          username={portfolio.username}
+          publicUrl={publishedUrl}
+          theme={theme}
+          onClose={() => setPublishedDialogOpen(false)}
+          onUnpublish={unpublishPortfolio}
+          unpublishing={unpublishing}
+          unpublishError={unpublishError}
+        />
+      )}
     </section>
   )
 }

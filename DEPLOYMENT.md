@@ -143,6 +143,8 @@ To test it in a preview environment, back up the database first and set both fla
 
 When enabled, the app exposes `/register`, `/login`, `/dashboard`, and public pages at `/portfolio/:username`. Set the client and server flags back to `false` (or remove them) to disable the feature. Existing portfolio pages and data remain available.
 
+Publishing stores versioned drafts, published snapshots, and resume files in MongoDB; public portfolio reads use only the published snapshot. The Vercel rewrites in the repository-root and client-root `vercel.json` files send crawler/social-preview requests to the backend SEO endpoint while normal visitors receive the interactive SPA, regardless of the configured Vercel project root. If the Render service URL changes, update both rewrite destinations. Set Render `CLIENT_URL` to the canonical Vercel origin and set Vercel `VITE_API_URL` to the backend `/api` URL so publish URLs, browser API calls, and SEO canonical links use the deployed hosts.
+
 ### Backup and rollback
 
 1. Before enabling the feature against a database, create and verify a MongoDB Atlas snapshot/export. Do not apply a migration: the builder creates only its new collection and indexes.

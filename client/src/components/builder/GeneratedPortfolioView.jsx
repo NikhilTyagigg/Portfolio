@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion'
 import {
   FiArrowDown,
@@ -21,7 +21,12 @@ import { portfolioBuilderApi } from '../../lib/portfolioBuilder'
 import { getInitials, safeExternalUrl } from '../../lib/portfolioThemes'
 import PortfolioHeroScene3D from './PortfolioHeroScene3D'
 
+const PortfolioScrollAnimationsContext = createContext(true)
+
 function CinematicReveal({ children, className = '', delay = 0, y = 28 }) {
+  const enabled = useContext(PortfolioScrollAnimationsContext)
+  if (!enabled) return <div className={className}>{children}</div>
+
   return (
     <motion.div
       className={className}
@@ -36,6 +41,7 @@ function CinematicReveal({ children, className = '', delay = 0, y = 28 }) {
 }
 
 function ProjectShowcaseCard({ project, index, theme }) {
+  const scrollAnimations = useContext(PortfolioScrollAnimationsContext)
   const cardRef = useRef(null)
   const rx = useMotionValue(0)
   const ry = useMotionValue(0)
@@ -62,10 +68,10 @@ function ProjectShowcaseCard({ project, index, theme }) {
       ref={cardRef}
       onMouseMove={handleMove}
       onMouseLeave={reset}
-      initial={{ opacity: 0, y: 40, rotateX: 8 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.75, delay: (index % 2) * 0.08, ease: [0.22, 1, 0.36, 1] }}
+      initial={scrollAnimations ? { opacity: 0, y: 40, rotateX: 8 } : false}
+      whileInView={scrollAnimations ? { opacity: 1, y: 0, rotateX: 0 } : undefined}
+      viewport={scrollAnimations ? { once: true, amount: 0.15 } : undefined}
+      transition={scrollAnimations ? { duration: 0.75, delay: (index % 2) * 0.08, ease: [0.22, 1, 0.36, 1] } : undefined}
       style={{
         rotateX: springRx,
         rotateY: springRy,
@@ -168,6 +174,12 @@ function StickyChapterHeader({ eyebrow, title, subtitle, theme }) {
 }
 
 function GeneratedPortfolioView({ portfolio, theme }) {
+  const animationConfiguration = portfolio.animationConfiguration || {}
+  const scrollAnimations = animationConfiguration.scrollAnimations !== false
+  const sceneEnabled = animationConfiguration.sceneEnabled !== false
+  const parallaxIntensity = scrollAnimations
+    ? Math.min(2, Math.max(0, Number(animationConfiguration.parallaxIntensity ?? 1)))
+    : 0
   const heroRef = useRef(null)
   const pointerRef = useRef({ x: 0, y: 0 })
   const scrollProgressRef = useRef(0)
@@ -181,10 +193,10 @@ function GeneratedPortfolioView({ portfolio, theme }) {
     offset: ['start start', 'end start']
   })
 
-  const heroContentY = useTransform(heroScroll, [0, 1], [0, 95])
-  const heroContentOpacity = useTransform(heroScroll, [0, 0.72], [1, 0])
-  const heroSceneScale = useTransform(heroScroll, [0, 1], [1, 1.18])
-  const heroSceneY = useTransform(heroScroll, [0, 1], [0, -60])
+  const heroContentY = useTransform(heroScroll, [0, 1], [0, 95 * parallaxIntensity])
+  const heroContentOpacity = useTransform(heroScroll, [0, 0.72], [1, scrollAnimations ? 0 : 1])
+  const heroSceneScale = useTransform(heroScroll, [0, 1], [1, 1 + (0.18 * parallaxIntensity)])
+  const heroSceneY = useTransform(heroScroll, [0, 1], [0, -60 * parallaxIntensity])
 
   useEffect(() => {
     const unsubHero = heroScroll.on('change', (val) => {
@@ -259,6 +271,7 @@ function GeneratedPortfolioView({ portfolio, theme }) {
     : ''
 
   return (
+    <PortfolioScrollAnimationsContext.Provider value={scrollAnimations}>
     <div
       className="pb-root"
       style={{
@@ -376,17 +389,19 @@ function GeneratedPortfolioView({ portfolio, theme }) {
         <div aria-hidden="true" className="pb-grid-overlay pointer-events-none absolute inset-0" />
 
         {/* Interactive Full-Bleed 3D Background on Right / Behind Mobile */}
-        <motion.div
-          style={{ scale: heroSceneScale, y: heroSceneY }}
-          className="pointer-events-none absolute inset-0 z-0 opacity-45 lg:left-[42%] lg:right-0 lg:opacity-100"
-        >
-          <PortfolioHeroScene3D
-            theme={theme}
-            skills={portfolio.skills}
-            pointerRef={pointerRef}
-            scrollProgressRef={scrollProgressRef}
-          />
-        </motion.div>
+        {sceneEnabled && (
+          <motion.div
+            style={{ scale: heroSceneScale, y: heroSceneY }}
+            className="pointer-events-none absolute inset-0 z-0 opacity-45 lg:left-[42%] lg:right-0 lg:opacity-100"
+          >
+            <PortfolioHeroScene3D
+              theme={theme}
+              skills={portfolio.skills}
+              pointerRef={pointerRef}
+              scrollProgressRef={scrollProgressRef}
+            />
+          </motion.div>
+        )}
 
         {/* Hero Copy Layer */}
         <motion.div
@@ -414,6 +429,15 @@ function GeneratedPortfolioView({ portfolio, theme }) {
               )}
             </motion.div>
 
+            {safeExternalUrl(portfolio.profilePicture) && (
+              <img
+                src={safeExternalUrl(portfolio.profilePicture)}
+                alt={`${portfolio.name} profile`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="mb-5 h-20 w-20 rounded-3xl border-2 border-white object-cover shadow-lg sm:h-24 sm:w-24"
+              />
+            )}
             <motion.h1
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
@@ -718,10 +742,10 @@ function GeneratedPortfolioView({ portfolio, theme }) {
                   {portfolio.skills.map((skill, idx) => (
                     <motion.span
                       key={`${skill}-${idx}`}
-                      initial={{ opacity: 0, scale: 0.88, y: 12 }}
-                      whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.2 }}
-                      transition={{ duration: 0.42, delay: Math.min(idx * 0.025, 0.5) }}
+                      initial={scrollAnimations ? { opacity: 0, scale: 0.88, y: 12 } : false}
+                      whileInView={scrollAnimations ? { opacity: 1, scale: 1, y: 0 } : undefined}
+                      viewport={scrollAnimations ? { once: true, amount: 0.2 } : undefined}
+                      transition={scrollAnimations ? { duration: 0.42, delay: Math.min(idx * 0.025, 0.5) } : undefined}
                       whileHover={{ y: -3, scale: 1.04 }}
                       className="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold shadow-sm"
                       style={{
@@ -960,6 +984,7 @@ function GeneratedPortfolioView({ portfolio, theme }) {
         <p>© {new Date().getFullYear()} {portfolio.name} · {portfolio.headline || theme.label}</p>
       </footer>
     </div>
+    </PortfolioScrollAnimationsContext.Provider>
   )
 }
 

@@ -5,17 +5,27 @@ import { getInitials, safeExternalUrl } from '../../lib/portfolioThemes'
 
 const setMeta = (selector, attr, key, content) => {
   let el = document.head.querySelector(selector)
+  const created = !el
+  const previousContent = el?.getAttribute('content')
   if (!el) {
     el = document.createElement('meta')
     el.setAttribute(attr, key)
     document.head.appendChild(el)
   }
   el.setAttribute('content', content)
-  return el
+  return () => {
+    if (created) el.remove()
+    else if (previousContent === null) el.removeAttribute('content')
+    else el.setAttribute('content', previousContent)
+  }
 }
 
 const setLink = (rel, href, extra = {}) => {
   let el = document.head.querySelector(`link[rel="${rel}"]`)
+  const created = !el
+  const previousAttributes = el
+    ? Object.fromEntries(['href', 'type'].map((attribute) => [attribute, el.getAttribute(attribute)]))
+    : {}
   if (!el) {
     el = document.createElement('link')
     el.setAttribute('rel', rel)
@@ -23,7 +33,16 @@ const setLink = (rel, href, extra = {}) => {
   }
   el.setAttribute('href', href)
   Object.entries(extra).forEach(([k, v]) => el.setAttribute(k, v))
-  return el
+  return () => {
+    if (created) {
+      el.remove()
+      return
+    }
+    Object.entries(previousAttributes).forEach(([attribute, value]) => {
+      if (value === null) el.removeAttribute(attribute)
+      else el.setAttribute(attribute, value)
+    })
+  }
 }
 
 function PortfolioSeoHead({ portfolio, theme }) {
@@ -31,7 +50,6 @@ function PortfolioSeoHead({ portfolio, theme }) {
     if (!portfolio?.name) return undefined
 
     const prevTitle = document.title
-    const prevIcon = document.head.querySelector('link[rel="icon"]')?.getAttribute('href') || ''
     const title = `${portfolio.name} — ${portfolio.headline || theme.label}`
     const description = (
       portfolio.bio
@@ -46,20 +64,21 @@ function PortfolioSeoHead({ portfolio, theme }) {
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${theme.accent}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="26" fill="#fff">${initials}</text></svg>`
     )}`
 
+    const restoreHead = []
     document.title = title
-    setMeta('meta[name="description"]', 'name', 'description', description)
-    setMeta('meta[name="robots"]', 'name', 'robots', robots)
-    setMeta('meta[property="og:type"]', 'property', 'og:type', 'profile')
-    setMeta('meta[property="og:title"]', 'property', 'og:title', title)
-    setMeta('meta[property="og:description"]', 'property', 'og:description', description)
-    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl)
-    setMeta('meta[property="og:image"]', 'property', 'og:image', ogImageUrl)
-    setMeta('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image')
-    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title)
-    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description)
-    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', ogImageUrl)
-    setLink('canonical', canonicalUrl)
-    setLink('icon', faviconSvg, { type: 'image/svg+xml' })
+    restoreHead.push(setMeta('meta[name="description"]', 'name', 'description', description))
+    restoreHead.push(setMeta('meta[name="robots"]', 'name', 'robots', robots))
+    restoreHead.push(setMeta('meta[property="og:type"]', 'property', 'og:type', 'profile'))
+    restoreHead.push(setMeta('meta[property="og:title"]', 'property', 'og:title', title))
+    restoreHead.push(setMeta('meta[property="og:description"]', 'property', 'og:description', description))
+    restoreHead.push(setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl))
+    restoreHead.push(setMeta('meta[property="og:image"]', 'property', 'og:image', ogImageUrl))
+    restoreHead.push(setMeta('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image'))
+    restoreHead.push(setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title))
+    restoreHead.push(setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description))
+    restoreHead.push(setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', ogImageUrl))
+    restoreHead.push(setLink('canonical', canonicalUrl))
+    restoreHead.push(setLink('icon', faviconSvg, { type: 'image/svg+xml' }))
 
     const sameAs = [
       portfolio.github,
@@ -95,7 +114,7 @@ function PortfolioSeoHead({ portfolio, theme }) {
 
     return () => {
       document.title = prevTitle
-      if (prevIcon) setLink('icon', prevIcon)
+      restoreHead.reverse().forEach((restore) => restore())
       const existingScript = document.getElementById(scriptId)
       if (existingScript) existingScript.remove()
     }

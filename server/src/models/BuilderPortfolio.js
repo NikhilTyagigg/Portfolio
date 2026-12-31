@@ -54,6 +54,7 @@ const resumeFileSchema = new mongoose.Schema(
     storage: { type: String, enum: ['mongodb', 'disk'], default: 'mongodb' },
     mimeType: { type: String, trim: true, maxlength: 120, default: '' },
     size: { type: Number, default: 0 },
+    versionId: { type: String, trim: true, maxlength: 64, default: '' },
     uploadedAt: { type: Date }
   },
   { _id: false }

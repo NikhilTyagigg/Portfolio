@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const BuilderPortfolio = require('../models/BuilderPortfolio');
 const BuilderResumeFile = require('../models/BuilderResumeFile');
+const BuilderResumeVersion = require('../models/BuilderResumeVersion');
 const builderAuthMiddleware = require('../middleware/builderAuthMiddleware');
 const {
   buildOgSvg,
@@ -74,7 +75,9 @@ const getClientBaseUrl = (req) => {
   const configured = (process.env.CLIENT_URL || '').trim().replace(/\/+$/, '');
   if (configured && configured !== '*') return configured;
   const origin = req.headers.origin;
-  if (origin && /^https?:\/\//i.test(origin)) return origin.replace(/\/+$/, '');
+  if (process.env.NODE_ENV !== 'production' && origin && /^https?:\/\//i.test(origin)) {
+    return origin.replace(/\/+$/, '');
+  }
   return 'https://portfolio-ten-kappa-nv07n7yzk1.vercel.app';
 };
 
@@ -430,23 +433,18 @@ router.post('/resume/generate', builderAuthMiddleware, (req, res) => {
       const originalName = String(req.file.originalname || `resume.${fileType}`).slice(0, 180);
 
       // Persist resume file durably in MongoDB (survives restarts & Render ephemeral disk resets!)
-      await BuilderResumeFile.findOneAndUpdate(
-        { portfolioId: account._id },
-        {
-          $set: {
-            portfolioId: account._id,
-            originalName,
-            mimeType,
-            size: req.file.size,
-            data: req.file.buffer
-          }
-        },
-        { upsert: true, new: true }
-      );
+      const resumeVersion = await BuilderResumeVersion.create({
+        portfolioId: account._id,
+        originalName,
+        mimeType,
+        size: req.file.size,
+        data: req.file.buffer
+      });
 
       const resumeMeta = {
         originalName,
-        storedName: `mongo:${account._id.toString()}`,
+        storedName: `version:${resumeVersion._id.toString()}`,
+        versionId: resumeVersion._id.toString(),
         storage: 'mongodb',
         mimeType,
         size: req.file.size,
@@ -575,7 +573,7 @@ router.get('/portfolio/:username', async (req, res) => {
 });
 
 router.get('/portfolio/:username/seo', async (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache, max-age=60');
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const slug = normalizeUsername(req.params.username);
     if (!validateUsername(slug)) {
@@ -602,7 +600,7 @@ router.get('/portfolio/:username/seo', async (req, res) => {
 });
 
 router.get('/portfolio/:username/og-image', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const slug = normalizeUsername(req.params.username);
     if (!validateUsername(slug)) return res.status(404).end();
@@ -623,6 +621,7 @@ router.get('/portfolio/:username/og-image', async (req, res) => {
 });
 
 router.get('/portfolio/:username/resume', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const slug = normalizeUsername(req.params.username);
     if (!validateUsername(slug)) {
@@ -639,19 +638,24 @@ router.get('/portfolio/:username/resume', async (req, res) => {
     const viewerId = getOptionalBuilderId(req);
     const isOwner = Boolean(viewerId && account._id && account._id.toString() === viewerId);
     const publishStatus = resolvePublishStatus(account);
-    const allowPublicDownload = account.publishedData?.allowResumeDownload !== undefined
-      ? account.publishedData.allowResumeDownload !== false
+    const visibleSnapshot = publishStatus === 'PUBLISHED'
+      ? account.publishedData
+      : account.draftData;
+    const allowPublicDownload = visibleSnapshot?.allowResumeDownload !== undefined
+      ? visibleSnapshot.allowResumeDownload !== false
       : account.allowResumeDownload !== false;
 
     if (!isOwner && (publishStatus !== 'PUBLISHED' || !allowPublicDownload)) {
       return res.status(404).json({ message: 'Resume download is not available' });
     }
 
-    const safeFileName = String(account.resumeFile.originalName || `${slug}-resume.pdf`)
+    const safeFileName = String(visibleSnapshot?.resumeFileName || account.resumeFile.originalName || `${slug}-resume.pdf`)
       .replace(/[^\w.\- ()]/g, '_');
 
-    // Primary durable source: MongoDB BuilderResumeFile
-    const storedFile = await BuilderResumeFile.findOne({ portfolioId: account._id }).select('+data');
+    const versionId = visibleSnapshot?.resumeFileVersionId;
+    const storedFile = versionId
+      ? await BuilderResumeVersion.findOne({ _id: versionId, portfolioId: account._id }).select('+data')
+      : await BuilderResumeFile.findOne({ portfolioId: account._id }).select('+data');
     if (storedFile && storedFile.data) {
       res.setHeader('Content-Type', storedFile.mimeType || 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`);
