@@ -187,7 +187,17 @@ export const PORTFOLIO_THEMES = {
 
 export const THEME_OPTIONS = Object.values(PORTFOLIO_THEMES)
 
-export const resolveTheme = (presetKey) => PORTFOLIO_THEMES[presetKey] || PORTFOLIO_THEMES.general
+export const resolveTheme = (presetKey, themeConfig = null) => {
+  const base = PORTFOLIO_THEMES[presetKey] || PORTFOLIO_THEMES.general
+  if (!themeConfig || typeof themeConfig !== 'object') return base
+  return {
+    ...base,
+    accent: themeConfig.accent || base.accent,
+    accent2: themeConfig.accent2 || base.accent2,
+    bg: themeConfig.bg || base.bg,
+    ink: themeConfig.ink || base.ink
+  }
+}
 
 export const getInitials = (name) => {
   const words = String(name || '')

@@ -51,6 +51,7 @@ const resumeFileSchema = new mongoose.Schema(
   {
     originalName: { type: String, trim: true, maxlength: 200, default: '' },
     storedName: { type: String, trim: true, maxlength: 200, default: '' },
+    storage: { type: String, enum: ['mongodb', 'disk'], default: 'mongodb' },
     mimeType: { type: String, trim: true, maxlength: 120, default: '' },
     size: { type: Number, default: 0 },
     uploadedAt: { type: Date }
@@ -69,6 +70,14 @@ const builderPortfolioSchema = new mongoose.Schema(
       trim: true,
       match: /^[a-z0-9_-]{3,30}$/
     },
+    portfolioSlug: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      match: /^[a-z0-9_-]{3,30}$/
+    },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, select: false },
     headline: { type: String, trim: true, maxlength: 140, default: '' },
@@ -76,6 +85,7 @@ const builderPortfolioSchema = new mongoose.Schema(
     location: { type: String, trim: true, maxlength: 120, default: '' },
     contactEmail: { type: String, trim: true, maxlength: 254, default: '' },
     phone: { type: String, trim: true, maxlength: 40, default: '' },
+    profilePicture: { type: String, trim: true, maxlength: 500, default: '' },
     website: { type: String, trim: true, maxlength: 500, default: '' },
     github: { type: String, trim: true, maxlength: 500, default: '' },
     linkedin: { type: String, trim: true, maxlength: 500, default: '' },
@@ -92,10 +102,32 @@ const builderPortfolioSchema = new mongoose.Schema(
     experienceLevel: { type: String, trim: true, maxlength: 60, default: '' },
     primaryExpertise: { type: String, trim: true, maxlength: 160, default: '' },
     themePreset: { type: String, trim: true, maxlength: 60, default: 'general' },
+    templateId: { type: String, trim: true, maxlength: 60, default: 'general' },
+    templateVersion: { type: String, trim: true, maxlength: 24, default: '1.0.0' },
+    themeConfiguration: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
+    animationConfiguration: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({
+        splashEnabled: true,
+        scrollAnimations: true,
+        parallaxIntensity: 1,
+        sceneEnabled: true
+      })
+    },
+    draftData: { type: mongoose.Schema.Types.Mixed, default: null },
+    publishedData: { type: mongoose.Schema.Types.Mixed, default: null },
+    hasUnpublishedChanges: { type: Boolean, default: false },
+    publishedVersion: { type: Number, default: 0 },
     allowResumeDownload: { type: Boolean, default: true },
+    allowIndexing: { type: Boolean, default: true },
     resumeFile: { type: resumeFileSchema, default: undefined },
     hasGeneratedPortfolio: { type: Boolean, default: false },
     generatedAt: { type: Date },
+    publishStatus: {
+      type: String,
+      enum: ['DRAFT', 'PUBLISHED', 'UNPUBLISHED'],
+      default: 'DRAFT'
+    },
     isPublished: { type: Boolean, default: false },
     publishedAt: { type: Date },
     isActive: { type: Boolean, default: true }
